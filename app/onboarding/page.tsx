@@ -55,8 +55,9 @@ export default function OnboardingPage() {
 
     async function loadGenres() {
       try {
-        const response = await getGenres()
-        setGenres(response.genres)
+        const response = await fetch("/api/tmdb/genres")
+        const data = await response.json()
+        setGenres(data.genres || [])
       } catch (error) {
         console.error("Failed to load genres:", error)
       } finally {

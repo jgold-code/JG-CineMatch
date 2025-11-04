@@ -7,7 +7,7 @@ import Link from "next/link"
 import Image from "next/image"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
-import { getMovieDetails, getTVDetails, getPosterUrl } from "@/lib/tmdb"
+import { getPosterUrl } from "@/lib/tmdb"
 import { Star, X } from "lucide-react"
 
 interface WatchlistItem {
@@ -51,12 +51,12 @@ export default function WatchlistPage() {
         const data = await response.json()
         setItems(data)
 
-        // Load details for all items
+        // Load details for all items via API
         const detailsPromises = data.map(async (item: WatchlistItem) => {
           try {
-            const details = item.mediaType === "movie"
-              ? await getMovieDetails(item.tmdbId)
-              : await getTVDetails(item.tmdbId)
+            const detailsResponse = await fetch(`/api/tmdb/details?type=${item.mediaType}&id=${item.tmdbId}`)
+            if (!detailsResponse.ok) return null
+            const details = await detailsResponse.json()
             return { tmdbId: item.tmdbId, details }
           } catch (error) {
             console.error(`Failed to load details for ${item.tmdbId}:`, error)

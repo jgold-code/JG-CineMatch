@@ -8,8 +8,6 @@ import Image from "next/image"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { getPersonalizedRecommendations } from "@/lib/recommendations"
-import { getPopularMovies, getPopularTVShows } from "@/lib/tmdb"
 import { getPosterUrl } from "@/lib/tmdb"
 import { Heart, Plus, Star } from "lucide-react"
 import { signOut } from "next-auth/react"
@@ -35,44 +33,65 @@ export default function DashboardPage() {
 
   useEffect(() => {
     if (status === "authenticated" && session?.user?.id) {
+      // Check onboarding status
+      checkOnboarding()
       loadDashboardData()
     }
   }, [status, session])
+
+  async function checkOnboarding() {
+    if (!session?.user?.id) return
+    
+    try {
+      const response = await fetch("/api/user/preferences")
+      if (response.ok) {
+        const prefs = await response.json()
+        if (!prefs?.onboardingCompleted) {
+          router.push("/onboarding")
+        }
+      }
+    } catch (error) {
+      console.error("Failed to check onboarding:", error)
+    }
+  }
 
   async function loadDashboardData() {
     if (!session?.user?.id) return
 
     setIsLoading(true)
     try {
-      // Load popular items
+      // Load popular items via API
       const [moviesRes, tvRes] = await Promise.all([
-        getPopularMovies(1),
-        getPopularTVShows(1),
+        fetch("/api/tmdb/popular?type=movie&page=1").then(r => r.json()),
+        fetch("/api/tmdb/popular?type=tv&page=1").then(r => r.json()),
       ])
 
-      const moviesData: MediaItem[] = moviesRes.results.map(m => ({
+      const moviesData: MediaItem[] = moviesRes.results?.map((m: any) => ({
         ...m,
         title: m.title,
         mediaType: "movie" as const,
-      }))
-      const tvData: MediaItem[] = tvRes.results.map(t => ({
+      })) || []
+      const tvData: MediaItem[] = tvRes.results?.map((t: any) => ({
         ...t,
         name: t.name,
         mediaType: "tv" as const,
-      }))
+      })) || []
 
       setMovies(moviesData)
       setTvShows(tvData)
 
-      // Load personalized recommendations
+      // Load personalized recommendations via API
       try {
-        const [movieRecs, tvRecs] = await Promise.all([
-          getPersonalizedRecommendations(session.user.id, "movie", 10),
-          getPersonalizedRecommendations(session.user.id, "tv", 10),
+        const [movieRecsRes, tvRecsRes] = await Promise.all([
+          fetch(`/api/recommendations?type=movie&limit=10`).then(r => r.json()),
+          fetch(`/api/recommendations?type=tv&limit=10`).then(r => r.json()),
         ])
 
-        setRecommendedMovies(movieRecs.map(r => ({ ...r.item, mediaType: "movie" as const })))
-        setRecommendedTV(tvRecs.map(r => ({ ...r.item, mediaType: "tv" as const })))
+        const movieRecs = Array.isArray(movieRecsRes) ? movieRecsRes : []
+        const tvRecs = Array.isArray(tvRecsRes) ? tvRecsRes : []
+
+        setRecommendedMovies(movieRecs.map((r: any) => ({ ...r.item, mediaType: "movie" as const })))
+        setRecommendedTV(tvRecs.map((r: any) => ({ ...r.item, mediaType: "tv" as const })))
       } catch (error) {
         console.error("Failed to load recommendations:", error)
         // Fallback to popular if recommendations fail

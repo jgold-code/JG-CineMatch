@@ -7,8 +7,7 @@ import Image from "next/image"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
-import { getMovieDetails, getTVDetails, getPosterUrl, getBackdropUrl, TMDBDetails, TMDBTVDetails } from "@/lib/tmdb"
-import { getSimilarItems } from "@/lib/recommendations"
+import { getPosterUrl, getBackdropUrl, TMDBDetails, TMDBTVDetails } from "@/lib/tmdb"
 import { Heart, Plus, Star, Play, ArrowLeft } from "lucide-react"
 
 export default function MediaDetailsPage({ params }: { params: { type: string; id: string } }) {
@@ -39,15 +38,18 @@ export default function MediaDetailsPage({ params }: { params: { type: string; i
   async function loadDetails() {
     setIsLoading(true)
     try {
-      const detailsData = mediaType === "movie"
-        ? await getMovieDetails(id)
-        : await getTVDetails(id)
-
+      const detailsResponse = await fetch(`/api/tmdb/details?type=${mediaType}&id=${id}`)
+      if (!detailsResponse.ok) throw new Error("Failed to fetch details")
+      
+      const detailsData = await detailsResponse.json()
       setDetails(detailsData)
 
-      // Load similar items
-      const similarData = await getSimilarItems(id, mediaType, 10)
-      setSimilar(similarData)
+      // Load similar items via API
+      const similarResponse = await fetch(`/api/tmdb/similar?type=${mediaType}&id=${id}&limit=10`)
+      if (similarResponse.ok) {
+        const similarData = await similarResponse.json()
+        setSimilar(similarData)
+      }
     } catch (error) {
       console.error("Failed to load details:", error)
       router.push("/dashboard")
